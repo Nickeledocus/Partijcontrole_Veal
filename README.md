@@ -22,8 +22,8 @@ geïnstalleerd te worden. De VKI-PDF wordt gemaakt met Microsoft Edge, dat stand
 1. Download de code: groene knop **Code** → **Download ZIP**.
 2. Klik met de rechtermuisknop op de zip → **Eigenschappen** → vink **Blokkering opheffen** aan (als die optie er staat) → **OK**.
 3. Pak de zip uit naar een map die alleen van jou is, bijvoorbeeld `C:\Tools\Partijcontrole-Veal`.
-4. Kopieer `appsettings.example.json` naar `appsettings.json` en vul daarin de URL's, je SKV-gebruikersnaam en -wachtwoord, en bij `Vki` je VKI-gebruikersnaam en -wachtwoord in.
-   (Vergeet je dit, dan maakt het programma bij de eerste start zelf een `appsettings.json` aan en vraagt het je die in te vullen.)
+4. Kopieer `appsettings.example.json` naar `appsettings.json` en vul daarin de URL's, je SKV-gebruikersnaam en -wachtwoord, en bij `Vki` je VKI-gebruikersnaam en -wachtwoord in. 
+   (Vergeet je dit, dan maakt het programma bij de eerste start zelf een `appsettings.json` aan en vraagt het je die in te vullen.) Een gevulde versie voor gebruik bij T. Boer & Zn is te verkrijgen via Nick Scheffers en wordt alleen verschaft aan vertrouwd personeel.
 5. Dubbelklik op **Start Partijcontrole Veal.bat**.
 
 **Had je de SKV Checker al?** Je kunt je oude `appsettings.json` gewoon blijven gebruiken. Voeg alleen het blok `"Vki": { ... }`
