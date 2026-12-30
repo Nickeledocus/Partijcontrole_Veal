@@ -31,8 +31,8 @@ Er zijn twee manieren om het programma te gebruiken:
 Je hoeft niets te downloaden en geen instellingen of wachtwoorden in te vullen.
 
 1. Open de gedeelde map van Partijcontrole Veal. Weet je niet waar die staat, of heb je geen toegang? Vraag het de applicatiebeheerder.
-2. Dubbelklik op **Start Partijcontrole Veal.bat**.
-3. Handig: maak een snelkoppeling naar dat bestand op je bureaublad. Kopieer het bestand zelf niet, want dan vindt het de rest van het programma niet.
+2. Dubbelklik op snelkoppeling **Partijcontrole Veal**.
+3. Handig: kopieer de snelkoppeling naar dat bestand op je bureaublad. Kopieer het bestand zelf niet, want dan vindt het de rest van het programma niet.
 
 Kopieer ook de map niet naar je eigen pc: een kopie krijgt geen updates en geen nieuwe instellingen.
 Had je al een eigen kopie of de oude SKV Checker? Gebruik voortaan de gedeelde map en gooi je oude map en snelkoppeling weg.
