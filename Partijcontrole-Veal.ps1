@@ -1477,21 +1477,110 @@ if ($script:Vki.Waarschuwing) {
 $fontNormaal = New-Object System.Drawing.Font('Segoe UI', 9)
 $fontVet = New-Object System.Drawing.Font('Segoe UI', 10, [System.Drawing.FontStyle]::Bold)
 $fontMono = New-Object System.Drawing.Font('Consolas', 9.5)
-$kleurOk = [System.Drawing.Color]::FromArgb(0, 128, 0)
-$kleurLetOp = [System.Drawing.Color]::FromArgb(214, 120, 0)
-$kleurFout = [System.Drawing.Color]::FromArgb(200, 0, 0)
-$kleurUit = [System.Drawing.Color]::DimGray
-$achtergrondFout = [System.Drawing.Color]::FromArgb(255, 235, 235)
+
+# ---------------------------------------------------------------------------
+#  Kleuren volgens de UX-styleguide van T. Boer & Zonen (licht thema)
+#  Een kleur wijzigen? Doe dat alleen hier.
+# ---------------------------------------------------------------------------
+function ConvertTo-Kleur([string]$Hex) { return [System.Drawing.ColorTranslator]::FromHtml($Hex) }
+
+$script:Kleur = @{
+    # Rechtstreeks uit de styleguide
+    Main           = ConvertTo-Kleur '#053A65'   # statusbalk
+    Accent         = ConvertTo-Kleur '#2F80A8'   # rand van de hoofdknop
+    Achtergrond    = ConvertTo-Kleur '#F4F7F9'
+    Tekst          = ConvertTo-Kleur '#263746'
+    TekstSecundair = ConvertTo-Kleur '#647786'   # alleen op wit gebruiken (contrast)
+    Succes         = ConvertTo-Kleur '#16865C'
+    Waarschuwing   = ConvertTo-Kleur '#D99A27'   # nooit als tekstkleur, alleen als vlak
+    Fout           = ConvertTo-Kleur '#D94F55'   # nooit als tekstkleur, alleen als vlak
+    # Afgeleid (staan niet als code in de styleguide)
+    AccentDonker   = ConvertTo-Kleur '#2A7599'   # accent, iets donkerder: witte tekst haalt 5,1:1
+    Vlak           = ConvertTo-Kleur '#FFFFFF'   # invoervelden, tabellen, gewone knoppen
+    Rand           = ConvertTo-Kleur '#DCE3E8'   # tabellijnen en uitgeschakelde knoppen
+    VlakLetOp      = ConvertTo-Kleur '#FCF3DF'   # lichte tint van Waarschuwing
+    VlakFout       = ConvertTo-Kleur '#FBE9EA'   # lichte tint van Fout
+}
 $teken = @{ 'OK' = [string][char]0x2713; 'LET OP' = '!'; 'FOUT' = '!'; 'UIT' = [string][char]0x2013; 'BEZIG' = [string][char]0x2026 }
 
 function Get-UitkomstKleur([string]$Uitkomst) {
     switch ($Uitkomst) {
-        'OK'     { return $kleurOk }
-        'LET OP' { return $kleurLetOp }
-        'UIT'    { return $kleurUit }
-        'BEZIG'  { return $kleurUit }
-        default  { return $kleurFout }
+        'OK'     { return $script:Kleur.Succes }
+        'LET OP' { return $script:Kleur.Waarschuwing }
+        'UIT'    { return $script:Kleur.TekstSecundair }
+        'BEZIG'  { return $script:Kleur.TekstSecundair }
+        default  { return $script:Kleur.Fout }
     }
+}
+
+# Lichte achtergrond bij een uitkomst; de tekst erop blijft de gewone tekstkleur
+function Get-UitkomstVlak([string]$Uitkomst) {
+    switch ($Uitkomst) {
+        'LET OP' { return $script:Kleur.VlakLetOp }
+        'FOUT'   { return $script:Kleur.VlakFout }
+        default  { return $script:Kleur.Vlak }
+    }
+}
+
+# Icooncel: gekleurd vlak met een wit teken (bij LET OP een donker teken, wit is daar slecht leesbaar)
+function Set-IcoonStijl($Cel, [string]$Uitkomst) {
+    if ($Uitkomst -in @('UIT', 'BEZIG')) {
+        $achter = $script:Kleur.Vlak
+        $voor = $script:Kleur.TekstSecundair
+    }
+    else {
+        $achter = Get-UitkomstKleur $Uitkomst
+        $voor = $script:Kleur.Vlak
+        if ($Uitkomst -eq 'LET OP') { $voor = $script:Kleur.Tekst }
+    }
+    $Cel.Style.BackColor = $achter
+    $Cel.Style.ForeColor = $voor
+    $Cel.Style.SelectionBackColor = $achter
+    $Cel.Style.SelectionForeColor = $voor
+}
+
+# -Primair is de ene hoofdknop per scherm; alle andere knoppen zijn wit met een rand
+function Set-KnopStijl($Knop, [switch]$Primair) {
+    $Knop.FlatStyle = 'Flat'
+    $Knop.UseVisualStyleBackColor = $false
+    if ($Primair) {
+        $Knop.ForeColor = $script:Kleur.Vlak
+        $Knop.FlatAppearance.BorderColor = $script:Kleur.Accent
+        $Knop.FlatAppearance.MouseOverBackColor = $script:Kleur.Main
+        $Knop.FlatAppearance.MouseDownBackColor = $script:Kleur.Main
+        $kleurActief = $script:Kleur.AccentDonker
+    }
+    else {
+        $Knop.ForeColor = $script:Kleur.Tekst
+        $Knop.FlatAppearance.BorderColor = $script:Kleur.TekstSecundair
+        $Knop.FlatAppearance.MouseOverBackColor = $script:Kleur.Rand
+        $Knop.FlatAppearance.MouseDownBackColor = $script:Kleur.Rand
+        $kleurActief = $script:Kleur.Vlak
+    }
+    $Knop.Tag = $kleurActief
+    $kleurKnop = {
+        param($sender, $e)
+        if ($sender.Enabled) { $sender.BackColor = $sender.Tag }
+        else { $sender.BackColor = $script:Kleur.Rand }
+    }
+    & $kleurKnop $Knop $null
+    $Knop.Add_EnabledChanged($kleurKnop)
+}
+
+function Set-TabelStijl($Tabel) {
+    $Tabel.EnableHeadersVisualStyles = $false
+    $Tabel.BackgroundColor = $script:Kleur.Vlak
+    $Tabel.GridColor = $script:Kleur.Rand
+    $Tabel.BorderStyle = 'FixedSingle'
+    $Tabel.ColumnHeadersBorderStyle = 'Single'
+    $Tabel.DefaultCellStyle.BackColor = $script:Kleur.Vlak
+    $Tabel.DefaultCellStyle.ForeColor = $script:Kleur.Tekst
+    $Tabel.DefaultCellStyle.SelectionBackColor = $script:Kleur.AccentDonker
+    $Tabel.DefaultCellStyle.SelectionForeColor = $script:Kleur.Vlak
+    $Tabel.ColumnHeadersDefaultCellStyle.BackColor = $script:Kleur.Achtergrond
+    $Tabel.ColumnHeadersDefaultCellStyle.ForeColor = $script:Kleur.Tekst
+    $Tabel.ColumnHeadersDefaultCellStyle.SelectionBackColor = $script:Kleur.Achtergrond
+    $Tabel.ColumnHeadersDefaultCellStyle.SelectionForeColor = $script:Kleur.Tekst
 }
 
 $form = New-Object System.Windows.Forms.Form
@@ -1500,6 +1589,8 @@ $form.Size = New-Object System.Drawing.Size(1320, 600)
 $form.MinimumSize = New-Object System.Drawing.Size(900, 400)
 $form.StartPosition = 'CenterScreen'
 $form.Font = $fontNormaal
+$form.BackColor = $script:Kleur.Achtergrond
+$form.ForeColor = $script:Kleur.Tekst
 try {
     $ico = Get-ChildItem -Path $script:ScriptDir -Filter '*.ico' -File -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($ico) { $form.Icon = New-Object System.Drawing.Icon($ico.FullName) }
@@ -1516,6 +1607,7 @@ $txtUbn = New-Object System.Windows.Forms.TextBox
 $txtUbn.Location = New-Object System.Drawing.Point(120, 12)
 $txtUbn.Width = 140
 $txtUbn.MaxLength = 15
+$txtUbn.ForeColor = $script:Kleur.Tekst
 $form.Controls.Add($txtUbn)
 
 # --- AM91 ---
@@ -1538,6 +1630,7 @@ for ($k = 0; $k -lt 5; $k++) {
     $tb.Width = 115
     $tb.MaxLength = 10
     $tb.Add_KeyPress($alleenCijfers)
+    $tb.ForeColor = $script:Kleur.Tekst
     $form.Controls.Add($tb)
     $amVelden += $tb
 }
@@ -1548,11 +1641,9 @@ $lblVki.AutoSize = $true
 $lblVki.Location = New-Object System.Drawing.Point(760, 50)
 if ($script:Vki.Actief) {
     $lblVki.Text = 'VKI-controle: aan'
-    $lblVki.ForeColor = $kleurOk
 }
 else {
     $lblVki.Text = 'VKI-controle: ' + $script:Vki.Reden
-    $lblVki.ForeColor = $kleurUit
 }
 $form.Controls.Add($lblVki)
 
@@ -1561,6 +1652,7 @@ $btnCheck = New-Object System.Windows.Forms.Button
 $btnCheck.Text = 'Controleer'
 $btnCheck.Location = New-Object System.Drawing.Point(12, 84)
 $btnCheck.Size = New-Object System.Drawing.Size(110, 30)
+Set-KnopStijl $btnCheck -Primair
 $form.Controls.Add($btnCheck)
 $form.AcceptButton = $btnCheck
 
@@ -1568,6 +1660,7 @@ $btnWis = New-Object System.Windows.Forms.Button
 $btnWis.Text = 'Wissen'
 $btnWis.Location = New-Object System.Drawing.Point(130, 84)
 $btnWis.Size = New-Object System.Drawing.Size(90, 30)
+Set-KnopStijl $btnWis
 $form.Controls.Add($btnWis)
 
 $btnExport = New-Object System.Windows.Forms.Button
@@ -1575,13 +1668,13 @@ $btnExport.Text = 'Exporteren...'
 $btnExport.Location = New-Object System.Drawing.Point(228, 84)
 $btnExport.Size = New-Object System.Drawing.Size(110, 30)
 $btnExport.Enabled = $false
+Set-KnopStijl $btnExport
 $form.Controls.Add($btnExport)
 
 $lblTip = New-Object System.Windows.Forms.Label
 $lblTip.Text = 'Tip: dubbelklik op een regel voor alle details (SKV-certificaat en VKI, met PDF-knoppen).'
 $lblTip.Location = New-Object System.Drawing.Point(350, 91)
 $lblTip.AutoSize = $true
-$lblTip.ForeColor = [System.Drawing.Color]::DimGray
 $form.Controls.Add($lblTip)
 
 # --- Resultatenlijst ---
@@ -1596,7 +1689,7 @@ $grid.AllowUserToResizeRows = $false
 $grid.RowHeadersVisible = $false
 $grid.SelectionMode = 'FullRowSelect'
 $grid.MultiSelect = $false
-$grid.BackgroundColor = [System.Drawing.SystemColors]::Window
+Set-TabelStijl $grid
 $grid.AutoSizeColumnsMode = 'None'
 $grid.ColumnHeadersDefaultCellStyle.WrapMode = 'True'
 $grid.ColumnHeadersHeightSizeMode = 'AutoSize'
@@ -1642,7 +1735,9 @@ $form.Controls.Add($grid)
 
 # --- Statusbalk ---
 $statusStrip = New-Object System.Windows.Forms.StatusStrip
+$statusStrip.BackColor = $script:Kleur.Main
 $statusLabel = New-Object System.Windows.Forms.ToolStripStatusLabel
+$statusLabel.ForeColor = $script:Kleur.Vlak
 $statusLabel.Text = 'Klaar. Vul een UBN en 1 tot 5 AM91-nummers in.'
 [void]$statusStrip.Items.Add($statusLabel)
 $form.Controls.Add($statusStrip)
@@ -1661,21 +1756,17 @@ function Add-ResultaatRegel($r) {
                           $teken['BEZIG'], '', '', '', '', '', 'nog niet opgevraagd')
     $row = $grid.Rows[$idx]
     $row.Tag = $script:Resultaten.Count - 1
-    $kleur = Get-UitkomstKleur $r.Uitkomst
-    $row.Cells['Icoon'].Style.ForeColor = $kleur
-    $row.Cells['Icoon'].Style.SelectionForeColor = $kleur
-    $row.Cells['Uitkomst'].Style.ForeColor = $kleur
     if ($r.Uitkomst -eq 'FOUT') {
-        foreach ($n in @('Icoon', 'Am91', 'Uitkomst', 'Status', 'GeldigTot', 'Melding')) { $row.Cells[$n].Style.BackColor = $achtergrondFout }
+        foreach ($n in @('Am91', 'Uitkomst', 'Status', 'GeldigTot', 'Melding')) { $row.Cells[$n].Style.BackColor = $script:Kleur.VlakFout }
     }
-    $row.Cells['VkiIcoon'].Style.ForeColor = $kleurUit
-    $row.Cells['VkiMelding'].Style.ForeColor = $kleurUit
+    Set-IcoonStijl $row.Cells['Icoon'] $r.Uitkomst
+    Set-IcoonStijl $row.Cells['VkiIcoon'] 'BEZIG'
+    $row.Cells['VkiMelding'].Style.ForeColor = $script:Kleur.TekstSecundair
     return $idx
 }
 
 function Update-VkiCellen([int]$RijIndex, $v) {
     $row = $grid.Rows[$RijIndex]
-    $kleur = Get-UitkomstKleur $v.Uitkomst
     $row.Cells['VkiIcoon'].Value = $teken[$v.Uitkomst]
     $row.Cells['VkiCode'].Value = $v.VkiCode
     $row.Cells['VkiAantalAm91'].Value = $v.AantalAm91
@@ -1686,14 +1777,11 @@ function Update-VkiCellen([int]$RijIndex, $v) {
     if ($v.Uitkomst -eq 'OK' -and -not $melding) { $melding = 'in orde' }
     $row.Cells['VkiMelding'].Value = $melding
     $row.Cells['VkiMelding'].ToolTipText = $melding
-    $row.Cells['VkiIcoon'].Style.ForeColor = $kleur
-    $row.Cells['VkiIcoon'].Style.SelectionForeColor = $kleur
-    if ($v.Uitkomst -eq 'UIT') { $row.Cells['VkiMelding'].Style.ForeColor = $kleurUit }
-    elseif ($v.Uitkomst -eq 'FOUT') { $row.Cells['VkiMelding'].Style.ForeColor = $kleurFout }
-    elseif ($v.Uitkomst -eq 'LET OP') { $row.Cells['VkiMelding'].Style.ForeColor = $kleurLetOp }
-    else { $row.Cells['VkiMelding'].Style.ForeColor = [System.Drawing.SystemColors]::ControlText }
+    Set-IcoonStijl $row.Cells['VkiIcoon'] $v.Uitkomst
+    if ($v.Uitkomst -eq 'UIT') { $row.Cells['VkiMelding'].Style.ForeColor = $script:Kleur.TekstSecundair }
+    else { $row.Cells['VkiMelding'].Style.ForeColor = $script:Kleur.Tekst }
     if ($v.Uitkomst -eq 'FOUT') {
-        foreach ($n in @('VkiIcoon', 'VkiCode', 'VkiAantalAm91', 'VkiAantalForm', 'VkiOndertekend', 'VkiZicht', 'VkiMelding')) { $row.Cells[$n].Style.BackColor = $achtergrondFout }
+        foreach ($n in @('VkiCode', 'VkiAantalAm91', 'VkiAantalForm', 'VkiOndertekend', 'VkiZicht', 'VkiMelding')) { $row.Cells[$n].Style.BackColor = $script:Kleur.VlakFout }
     }
 }
 
@@ -1778,7 +1866,7 @@ function New-DetailGrid {
     $g.AllowUserToResizeRows = $false
     $g.RowHeadersVisible = $false
     $g.SelectionMode = 'FullRowSelect'
-    $g.BackgroundColor = [System.Drawing.SystemColors]::Window
+    Set-TabelStijl $g
     $g.AutoSizeRowsMode = 'AllCells'
     $g.DefaultCellStyle.WrapMode = 'True'
     $g.ColumnHeadersDefaultCellStyle.WrapMode = 'True'
@@ -1803,8 +1891,7 @@ function Add-VkiTabInhoud($Tab, $V) {
     $t = "VKI: $($V.Uitkomst)     HTTP: $($V.HttpCode)     Opgevraagd: $($V.Tijdstip.ToString('dd-MM-yyyy HH:mm:ss'))"
     if ($V.Melding) { $t += "`n$($V.Melding)" }
     $info.Text = $t
-    $info.ForeColor = Get-UitkomstKleur $V.Uitkomst
-    if ($V.Uitkomst -eq 'OK') { $info.ForeColor = [System.Drawing.SystemColors]::ControlText }
+    $info.BackColor = Get-UitkomstVlak $V.Uitkomst
     $Tab.Controls.Add($info)
 
     $btnVkiPdf = New-Object System.Windows.Forms.Button
@@ -1812,6 +1899,7 @@ function Add-VkiTabInhoud($Tab, $V) {
     $btnVkiPdf.Location = New-Object System.Drawing.Point(8, 50)
     $btnVkiPdf.Size = New-Object System.Drawing.Size(200, 28)
     $btnVkiPdf.Enabled = [bool]$V.Formulier
+    Set-KnopStijl $btnVkiPdf
     $Tab.Controls.Add($btnVkiPdf)
 
     $btnVkiXml = New-Object System.Windows.Forms.Button
@@ -1819,6 +1907,7 @@ function Add-VkiTabInhoud($Tab, $V) {
     $btnVkiXml.Location = New-Object System.Drawing.Point(216, 50)
     $btnVkiXml.Size = New-Object System.Drawing.Size(200, 28)
     $btnVkiXml.Enabled = [bool]$V.RawXml
+    Set-KnopStijl $btnVkiXml
     $Tab.Controls.Add($btnVkiXml)
 
     $btnVkiPdf.Add_Click({ Save-VkiPdf $script:Det.Vki $script:Det.Dlg })
@@ -1836,7 +1925,7 @@ function Add-VkiTabInhoud($Tab, $V) {
         $tpKop = New-Object System.Windows.Forms.TabPage('Gegevens')
         $txtKop = New-Object System.Windows.Forms.TextBox
         $txtKop.Multiline = $true; $txtKop.ReadOnly = $true; $txtKop.ScrollBars = 'Vertical'
-        $txtKop.Dock = 'Fill'; $txtKop.Font = $fontMono; $txtKop.BackColor = [System.Drawing.SystemColors]::Window
+        $txtKop.Dock = 'Fill'; $txtKop.Font = $fontMono; $txtKop.BackColor = $script:Kleur.Vlak; $txtKop.ForeColor = $script:Kleur.Tekst
         $nWaar = 'nee'
         if ($f.NaarWaarheid -eq 'true') { $nWaar = 'ja' }
         $ondertekenaar = (@($f.Voorletters, $f.Tussenvoegsel, $f.Achternaam) | Where-Object { $_ }) -join ' '
@@ -1887,10 +1976,10 @@ function Add-VkiTabInhoud($Tab, $V) {
             $tip = $a.Omschrijving
             if ($a.Toelichting) { $tip += "`n`nToelichting: " + $a.Toelichting }
             $gv.Rows[$i].Cells[1].ToolTipText = $tip
-            $kleur = $null
-            if ($a.Nr -eq 1 -and $a.Antwoord -ne 'JA') { $kleur = $kleurFout }
-            elseif ($a.Nr -ge 2 -and $a.Nr -le 9 -and $a.Antwoord -eq 'JA') { $kleur = $kleurLetOp }
-            if ($kleur) { $gv.Rows[$i].Cells[2].Style.ForeColor = $kleur }
+            $vlak = $null
+            if ($a.Nr -eq 1 -and $a.Antwoord -ne 'JA') { $vlak = $script:Kleur.VlakFout }
+            elseif ($a.Nr -ge 2 -and $a.Nr -le 9 -and $a.Antwoord -eq 'JA') { $vlak = $script:Kleur.VlakLetOp }
+            if ($vlak) { $gv.Rows[$i].Cells[2].Style.BackColor = $vlak }
             $gv.Rows[$i].Cells[2].Style.Font = New-Object System.Drawing.Font('Segoe UI', 9, [System.Drawing.FontStyle]::Bold)
         }
         $tpVr.Controls.Add($gv)
@@ -1933,7 +2022,7 @@ function Add-VkiTabInhoud($Tab, $V) {
     $txtXml = New-Object System.Windows.Forms.TextBox
     $txtXml.Multiline = $true; $txtXml.ReadOnly = $true; $txtXml.ScrollBars = 'Both'; $txtXml.WordWrap = $false
     $txtXml.MaxLength = [int]::MaxValue
-    $txtXml.Dock = 'Fill'; $txtXml.Font = $fontMono; $txtXml.BackColor = [System.Drawing.SystemColors]::Window
+    $txtXml.Dock = 'Fill'; $txtXml.Font = $fontMono; $txtXml.BackColor = $script:Kleur.Vlak; $txtXml.ForeColor = $script:Kleur.Tekst
     if ($V.RawXml) { $txtXml.Text = (Format-XmlTekst $V.RawXml) -replace "(?<!`r)`n", "`r`n" }
     else { $txtXml.Text = '(geen antwoord ontvangen)' + "`r`n`r`n" + $V.Melding }
     $tpXml.Controls.Add($txtXml)
@@ -1948,6 +2037,8 @@ function Show-Detail($r, [string]$StartTab = 'SKV') {
     $dlg.MinimumSize = New-Object System.Drawing.Size(700, 450)
     $dlg.StartPosition = 'CenterParent'
     $dlg.Font = $fontNormaal
+    $dlg.BackColor = $script:Kleur.Achtergrond
+    $dlg.ForeColor = $script:Kleur.Tekst
     if ($form.Icon) { $dlg.Icon = $form.Icon }
 
     $tabs = New-Object System.Windows.Forms.TabControl
@@ -1956,6 +2047,7 @@ function Show-Detail($r, [string]$StartTab = 'SKV') {
 
     # ===== Tabblad SKV-certificaat (zoals voorheen) =====
     $tabSkv = New-Object System.Windows.Forms.TabPage("SKV-certificaat: $($r.Uitkomst)")
+    $tabSkv.BackColor = $script:Kleur.Vlak
     $tabs.TabPages.Add($tabSkv)
 
     $info = New-Object System.Windows.Forms.Label
@@ -1966,6 +2058,7 @@ function Show-Detail($r, [string]$StartTab = 'SKV') {
     if ($r.AantalDieren) { $t += "     Dieren op stallijst: $($r.AantalDieren)" }
     if ($r.Melding) { $t += "`n$($r.Melding)" }
     $info.Text = $t
+    $info.BackColor = Get-UitkomstVlak $r.Uitkomst
     $tabSkv.Controls.Add($info)
 
     $chk = New-Object System.Windows.Forms.CheckBox
@@ -1979,18 +2072,21 @@ function Show-Detail($r, [string]$StartTab = 'SKV') {
     $btnCopy.Text = 'Kopieer JSON'
     $btnCopy.Location = New-Object System.Drawing.Point(258, 48)
     $btnCopy.Size = New-Object System.Drawing.Size(110, 28)
+    Set-KnopStijl $btnCopy
     $tabSkv.Controls.Add($btnCopy)
 
     $btnPdf = New-Object System.Windows.Forms.Button
     $btnPdf.Text = 'Certificaat-PDF opslaan'
     $btnPdf.Location = New-Object System.Drawing.Point(376, 48)
     $btnPdf.Size = New-Object System.Drawing.Size(170, 28)
+    Set-KnopStijl $btnPdf
     $tabSkv.Controls.Add($btnPdf)
 
     $btnStal = New-Object System.Windows.Forms.Button
     $btnStal.Text = 'Stallijst-PDF opslaan'
     $btnStal.Location = New-Object System.Drawing.Point(554, 48)
     $btnStal.Size = New-Object System.Drawing.Size(160, 28)
+    Set-KnopStijl $btnStal
     $tabSkv.Controls.Add($btnStal)
 
     $item = $r.Item
@@ -2004,7 +2100,8 @@ function Show-Detail($r, [string]$StartTab = 'SKV') {
     $txt.WordWrap = $false
     $txt.MaxLength = [int]::MaxValue
     $txt.Font = $fontMono
-    $txt.BackColor = [System.Drawing.SystemColors]::Window
+    $txt.BackColor = $script:Kleur.Vlak
+    $txt.ForeColor = $script:Kleur.Tekst
     $txt.Location = New-Object System.Drawing.Point(8, 84)
     $txt.Size = New-Object System.Drawing.Size(950, 560)
     $txt.Anchor = 'Top, Bottom, Left, Right'
@@ -2015,6 +2112,7 @@ function Show-Detail($r, [string]$StartTab = 'SKV') {
     $vkiKop = 'VKI'
     if ($v) { $vkiKop = "VKI: $($v.Uitkomst)" }
     $tabVki = New-Object System.Windows.Forms.TabPage($vkiKop)
+    $tabVki.BackColor = $script:Kleur.Vlak
     $tabs.TabPages.Add($tabVki)
 
     # Het venster is "modaal" (blokkeert het hoofdscherm), dus deze gedeelde variabelen zijn veilig
